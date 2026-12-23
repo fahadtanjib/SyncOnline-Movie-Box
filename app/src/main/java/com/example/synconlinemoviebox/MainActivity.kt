@@ -139,7 +139,7 @@ class MainActivity : AppCompatActivity() {
                 val path = uri.path?.lowercase().orEmpty()
                 val videoExtensions = listOf(".mp4", ".mkv", ".avi", ".mov", ".webm", ".m4v")
                 if (videoExtensions.any { path.endsWith(it) }) {
-                    openExternal(uri, "video/*")
+                    showVideoActions(uri)
                     return true
                 }
                 return false
@@ -156,6 +156,44 @@ class MainActivity : AppCompatActivity() {
                 openExternal(uri, null)
                 return true
             }
+        }
+    }
+
+    private fun showVideoActions(uri: Uri) {
+        val fileName = URLUtil.guessFileName(uri.toString(), null, "video/*")
+        AlertDialog.Builder(this)
+            .setTitle(fileName)
+            .setItems(arrayOf("Play video", "Download video")) { _, which ->
+                when (which) {
+                    0 -> openExternal(uri, "video/*")
+                    1 -> downloadVideo(uri)
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun downloadVideo(uri: Uri) {
+        try {
+            val fileName = URLUtil.guessFileName(uri.toString(), null, "video/*")
+            val request = DownloadManager.Request(uri).apply {
+                setMimeType("video/*")
+                addRequestHeader("User-Agent", webView.settings.userAgentString)
+                CookieManager.getInstance().getCookie(uri.toString())?.let {
+                    addRequestHeader("Cookie", it)
+                }
+                setTitle(fileName)
+                setDescription("Downloading movie")
+                setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
+                setAllowedOverMetered(true)
+                setAllowedOverRoaming(true)
+            }
+            val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+            manager.enqueue(request)
+            Toast.makeText(this, "Download started. Check your notifications.", Toast.LENGTH_LONG).show()
+        } catch (e: Exception) {
+            Toast.makeText(this, "Could not start download: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
         }
     }
 
