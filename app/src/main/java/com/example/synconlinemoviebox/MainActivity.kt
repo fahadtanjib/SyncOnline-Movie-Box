@@ -21,6 +21,10 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.Toast
+import android.widget.TextView
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -227,16 +231,99 @@ class MainActivity : AppCompatActivity() {
 
     private fun showVideoActions(uri: Uri) {
         val fileName = URLUtil.guessFileName(uri.toString(), null, "video/*")
-        AlertDialog.Builder(this)
-            .setTitle(fileName)
-            .setItems(arrayOf("Play video", "Download video")) { _, which ->
-                when (which) {
-                    0 -> openExternal(uri, "video/*")
-                    1 -> downloadVideo(uri)
-                }
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
+        lateinit var dialog: AlertDialog
+
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(22), dp(22), dp(22), dp(18))
+            setBackgroundColor(Color.WHITE)
+        }
+
+        val heading = TextView(this).apply {
+            text = "Choose an action"
+            textSize = 21f
+            setTextColor(Color.rgb(24, 36, 62))
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        content.addView(heading)
+
+        val name = TextView(this).apply {
+            text = fileName
+            textSize = 14f
+            setTextColor(Color.rgb(91, 103, 126))
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(0, dp(8), 0, dp(18))
+        }
+        content.addView(name)
+
+        fun actionButton(label: String, subtitle: String, color: Int, onClick: () -> Unit): TextView {
+            return TextView(this).apply {
+                text = "$label\n$subtitle"
+                textSize = 16f
+                setTextColor(Color.WHITE)
+                typeface = Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER
+                setPadding(dp(14), dp(14), dp(14), dp(14))
+                background = GradientDrawable(
+                    GradientDrawable.Orientation.LEFT_RIGHT,
+                    intArrayOf(color, adjustColor(color, 0.88f))
+                ).apply { cornerRadius = dp(16).toFloat() }
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { onClick() }
             }
-            .setNegativeButton("Cancel", null)
-            .show()
+        }
+
+        val playButton = actionButton("▶  Play Video", "Open in VLC or another player", Color.rgb(15, 111, 235)) {
+            dialog.dismiss()
+            openExternal(uri, "video/*")
+        }
+        content.addView(playButton, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ))
+
+        val downloadButton = actionButton("⬇  Download Video", "Save to Downloads", Color.rgb(0, 174, 105)) {
+            dialog.dismiss()
+            downloadVideo(uri)
+        }
+        content.addView(downloadButton, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = dp(12) })
+
+        val cancelButton = TextView(this).apply {
+            text = "✕   Cancel"
+            textSize = 16f
+            setTextColor(Color.rgb(35, 48, 72))
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setPadding(dp(12), dp(14), dp(12), dp(14))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(231, 235, 244))
+                cornerRadius = dp(16).toFloat()
+            }
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { dialog.dismiss() }
+        }
+        content.addView(cancelButton, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = dp(12) })
+
+        dialog = AlertDialog.Builder(this).setView(content).create()
+        dialog.setOnShowListener {
+            dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        }
+        dialog.show()
+    }
+
+    private fun adjustColor(color: Int, factor: Float): Int {
+        val red = (Color.red(color) * factor).toInt().coerceIn(0, 255)
+        val green = (Color.green(color) * factor).toInt().coerceIn(0, 255)
+        val blue = (Color.blue(color) * factor).toInt().coerceIn(0, 255)
+        return Color.rgb(red, green, blue)
     }
 
     private fun downloadVideo(uri: Uri) {
