@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
 import android.webkit.CookieManager
+import android.webkit.JavascriptInterface
 import android.webkit.DownloadListener
 import android.webkit.URLUtil
 import android.webkit.WebChromeClient
@@ -16,9 +17,11 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.Toast
+import android.view.Gravity
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 
@@ -26,6 +29,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
     private lateinit var progressBar: ProgressBar
+    private lateinit var homeButton: Button
 
     private val homeUrl = "http://bokasoka.net/"
 
@@ -40,6 +44,27 @@ class MainActivity : AppCompatActivity() {
         }
         webView = WebView(this)
 
+        val toolbar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding((8 * resources.displayMetrics.density).toInt(), 0, (8 * resources.displayMetrics.density).toInt(), 0)
+        }
+        homeButton = Button(this).apply {
+            text = "⌂  Home"
+            isAllCaps = false
+            setOnClickListener {
+                webView.stopLoading()
+                webView.loadUrl(homeUrl)
+            }
+        }
+        toolbar.addView(homeButton, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ))
+        container.addView(toolbar, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ))
         container.addView(
             progressBar,
             LinearLayout.LayoutParams(
@@ -88,6 +113,7 @@ class MainActivity : AppCompatActivity() {
         CookieManager.getInstance().setAcceptCookie(true)
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true)
 
+        webView.addJavascriptInterface(VideoBridge(), "AndroidMovie")
         webView.webChromeClient = object : WebChromeClient() {
             override fun onProgressChanged(view: WebView?, newProgress: Int) {
                 progressBar.progress = newProgress
@@ -109,6 +135,11 @@ class MainActivity : AppCompatActivity() {
                 if (url.isNullOrBlank()) return false
                 val uri = Uri.parse(url)
                 return handleNavigation(uri)
+            }
+
+            override fun onPageFinished(view: WebView?, url: String?) {
+                super.onPageFinished(view, url)
+                injectMovieClickHandler()
             }
 
             override fun onReceivedError(
@@ -155,6 +186,41 @@ class MainActivity : AppCompatActivity() {
             else -> {
                 openExternal(uri, null)
                 return true
+            }
+        }
+    }
+
+    private fun injectMovieClickHandler() {
+        val script = """
+            (function() {
+              if (window.__androidMovieClickHandlerInstalled) return;
+              window.__androidMovieClickHandlerInstalled = true;
+              document.addEventListener('click', function(event) {
+                var node = event.target;
+                var anchor = node && node.closest ? node.closest('a[href]') : null;
+                if (!anchor) return;
+                var href = anchor.href || '';
+                if (/\\.(mp4|mkv|avi|mov|webm|m4v)(?:$|[?#])/i.test(href)) {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  if (event.stopImmediatePropagation) event.stopImmediatePropagation();
+                  window.AndroidMovie.openVideo(href);
+                }
+              }, true);
+            })();
+        """.trimIndent()
+        webView.evaluateJavascript(script, null)
+    }
+
+    inner class VideoBridge {
+        @JavascriptInterface
+        fun openVideo(url: String) {
+            runOnUiThread {
+                try {
+                    showVideoActions(Uri.parse(url))
+                } catch (_: Exception) {
+                    Toast.makeText(this@MainActivity, "Invalid movie link.", Toast.LENGTH_SHORT).show()
+                }
             }
         }
     }
