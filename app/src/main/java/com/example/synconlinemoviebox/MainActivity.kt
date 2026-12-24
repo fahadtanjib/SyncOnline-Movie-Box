@@ -200,7 +200,7 @@ class MainActivity : AppCompatActivity() {
                 var anchor = node && node.closest ? node.closest('a[href]') : null;
                 if (!anchor) return;
                 var href = anchor.href || '';
-                if (/\\.(mp4|mkv|avi|mov|webm|m4v)(?:$|[?#])/i.test(href)) {
+                if (/\.(mp4|mkv|avi|mov|webm|m4v)(?:$|[?#])/i.test(href)) {
                   event.preventDefault();
                   event.stopPropagation();
                   if (event.stopImmediatePropagation) event.stopImmediatePropagation();
